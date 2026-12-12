@@ -1822,7 +1822,7 @@ dependencies = [
 
 [[package]]
 name = "lan-mouse"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "clap",
  "env_logger",

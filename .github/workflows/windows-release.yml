@@ -1,0 +1,93 @@
+name: Windows x64 Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-pkgconf
+      - name: Set up Windows GNU toolchain
+        env:
+          MSYS_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $prefix = Join-Path $env:MSYS_ROOT ucrt64
+          "$prefix\bin" >> $env:GITHUB_PATH
+          "PKG_CONFIG=$prefix\bin\pkgconf.exe" >> $env:GITHUB_ENV
+          "UCRT_PREFIX=$prefix" >> $env:GITHUB_ENV
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --no-self-update
+      - name: Compile Windows x64
+        run: cargo +stable-x86_64-pc-windows-gnu build --locked --release
+      - name: Bundle and verify portable client
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          glib-compile-schemas "$env:UCRT_PREFIX\share\glib-2.0\schemas"
+          $app = Join-Path $env:RUNNER_TEMP 'Lan Mouse'
+          node scripts/bundle-windows.cjs $env:UCRT_PREFIX "$PWD\target\release\lan-mouse.exe" $app
+          $dist = New-Item -ItemType Directory -Path dist
+          $name = 'lan-mouse-windows-x86_64.zip'
+          $zip = Join-Path $dist.FullName $name
+          [IO.Compression.ZipFile]::CreateFromDirectory($app, $zip, 'Optimal', $true, [Text.Encoding]::UTF8)
+          $digest = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          "$digest  $name" | Set-Content "$zip.sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-x64
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-x64
+          path: dist
+      - name: Publish Windows x64 to GitHub Releases
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=lan-mouse-windows-x86_64.zip
+          sha256sum --check "$file.sha256"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            flags=(--verify-tag --latest)
+          else
+            tag="preview-${GITHUB_SHA::12}"
+            flags=(--target "$GITHUB_SHA" --prerelease --latest=false)
+          fi
+          gh release create "$tag" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY" \
+            "${flags[@]}" --title "Lan Mouse $tag (Windows x64)" \
+            --notes '完整解压 ZIP，运行 Lan Mouse\bin\lan-mouse.exe。升级前请从托盘菜单退出旧版。
+
+          在 General 中可设置登录后仅显示托盘图标、管理员启动，以及将 Mac 发来的 F13 映射为 PrtSc。'

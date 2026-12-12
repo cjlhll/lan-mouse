@@ -1,11 +1,7 @@
-name: "Release"
+name: "Multi-platform release (manual)"
 run-name: "Release - ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || github.event.inputs.name || github.ref_name }}"
 
 on:
-  push:
-    branches: [ "main" ]
-    tags:
-      - v**
   workflow_dispatch:
     inputs:
       name:
@@ -185,6 +181,8 @@ jobs:
 
   release:
     name: "Release"
+    permissions:
+      contents: write
     needs: [windows-release-build, linux-release-build, linux-arm64-release-build, macos-release-build, macos-arm64-release-build]
     runs-on: "ubuntu-latest"
     steps:

@@ -113,7 +113,11 @@ dnf install lan-mouse
 <details>
     <summary>Windows</summary>
 
-Lan Mouse can be installed from the [winget community repositories](https://github.com/microsoft/winget-pkgs/tree/master/manifests/f/feschber/LanMouse):
+For this fork, download the [Windows x64 ZIP](https://github.com/cjlhll/lan-mouse/releases/latest/download/lan-mouse-windows-x86_64.zip), extract the entire folder and run `Lan Mouse\bin\lan-mouse.exe`. Quit the running client from the tray before upgrading.
+
+Each push to `main` publishes a [preview](https://github.com/cjlhll/lan-mouse/releases) tagged `preview-<commit>`. Pushing a version tag such as `v0.11.1` publishes a stable release. Both include a SHA-256 checksum for the ZIP.
+
+The upstream version is available from the [winget community repositories](https://github.com/microsoft/winget-pkgs/tree/master/manifests/f/feschber/LanMouse):
 
 ```sh
 winget install lan-mouse
