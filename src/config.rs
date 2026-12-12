@@ -113,6 +113,11 @@ struct Args {
     #[arg(long)]
     cert_path: Option<PathBuf>,
 
+    /// start the Windows client in the system tray without showing the main window
+    #[cfg(all(windows, feature = "gtk"))]
+    #[arg(long)]
+    minimized: bool,
+
     /// subcommands
     #[command(subcommand)]
     command: Option<Command>,
@@ -439,6 +444,11 @@ impl Config {
     /// the command to run
     pub fn command(&self) -> Option<Command> {
         self.args.command.clone()
+    }
+
+    #[cfg(all(windows, feature = "gtk"))]
+    pub fn minimized(&self) -> bool {
+        self.args.minimized
     }
 
     pub fn config_path(&self) -> &Path {

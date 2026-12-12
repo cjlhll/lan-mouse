@@ -119,6 +119,18 @@ Lan Mouse can be installed from the [winget community repositories](https://gith
 winget install lan-mouse
 ```
 
+The Windows desktop client opens without a separate console. Closing the window hides it in the notification area and keeps mouse and keyboard sharing active. Click the Lan Mouse tray icon to reopen the window. Right-click the icon and choose **Quit** to exit. Windows may put the icon under **Show hidden icons**.
+
+In **General** you can configure these settings for your Windows account.
+
+- **Use incoming F13 as Print Screen** is off by default. Enable it on the Windows receiver if a keyboard attached to a Mac sends F13 for PrtSc. It applies to the next F13 press from any remote computer, including a genuine F13 key. The local keyboard is unaffected. Windows handles the resulting Print Screen key according to its screenshot settings.
+- **Request administrator rights on double-click** asks Windows for elevation when you open the application without arguments. Cancel the prompt to open normally. Exit any running Lan Mouse daemon first so the new daemon inherits the requested permissions.
+- **Start in the system tray at sign-in** defaults to **Off**. Choose **Standard** or **Administrator** to start with just the notification area icon. Click the icon to show the main window. Manual launches still open the window. Existing tasks using `--minimized` pick up this behavior without reconfiguration. The administrator option requires a Windows administrator account. Approve the UAC prompt with the same account when configuring it. Subsequent sign-ins use the saved task without another prompt.
+
+Use standard permissions unless you need to control elevated windows. For administrator startup, keep the executable and its DLLs in a trusted, administrator-protected directory. The scheduled task runs the current executable with `--minimized` and the default configuration. Select **Off** before moving or removing the application. This removes the task named `Lan Mouse - <user SID>` from Windows Task Scheduler.
+
+To view logs, run the executable from a terminal. For example, use `Start-Process .\lan-mouse.exe -NoNewWindow -Wait` in PowerShell. For a console-only build, use `cargo build --release --no-default-features`.
+
 </details>
 
 <details>

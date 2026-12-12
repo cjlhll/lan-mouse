@@ -1,3 +1,6 @@
+#[cfg(windows)]
+mod windows;
+
 use crate::config::local_commit;
 use crate::listen::{LanMouseListener, ListenEvent, ListenerCreationError};
 use futures::StreamExt;
@@ -381,6 +384,8 @@ impl EmulationTask {
         &mut self,
         emulation: &mut InputEmulation,
     ) -> Result<(), InputEmulationError> {
+        #[cfg(windows)]
+        let mut f13 = windows::F13Mapping::default();
         loop {
             tokio::select! {
                 e = self.request_rx.recv() => match e.expect("channel closed") {
@@ -395,10 +400,16 @@ impl EmulationTask {
                                 handle
                             }
                         };
+                        #[cfg(windows)]
+                        let event = f13.translate(handle, event, || {
+                            lan_mouse_ipc::windows_preferences::Preference::F13AsPrintScreen.enabled()
+                        });
                         emulation.consume(event, handle).await?;
                     },
                     ProxyRequest::Remove(addr) => {
                         if let Some(handle) = self.handles.remove(&addr) {
+                            #[cfg(windows)]
+                            f13.forget(handle);
                             emulation.destroy(handle).await;
                         }
                     }

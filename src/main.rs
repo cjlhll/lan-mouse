@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, feature = "gtk"), windows_subsystem = "windows")]
+
 use env_logger::Env;
 use input_capture::InputCaptureError;
 use input_emulation::InputEmulationError;
@@ -11,11 +13,7 @@ use lan_mouse_cli::CliError;
 #[cfg(feature = "gtk")]
 use lan_mouse_gtk::GtkError;
 use lan_mouse_ipc::{IpcError, IpcListenerCreationError};
-use std::{
-    future::Future,
-    io,
-    process::{self, Child},
-};
+use std::{future::Future, io, process};
 use thiserror::Error;
 use tokio::task::LocalSet;
 
@@ -41,12 +39,19 @@ enum LanMouseError {
 }
 
 fn main() {
+    #[cfg(all(windows, feature = "gtk"))]
+    if lan_mouse_gtk::windows_startup::prepare() {
+        return;
+    }
+
     // init logging
     let env = Env::default().filter_or("LAN_MOUSE_LOG_LEVEL", "info");
     env_logger::init_from_env(env);
 
     if let Err(e) = run() {
         log::error!("{e}");
+        #[cfg(all(windows, feature = "gtk"))]
+        lan_mouse_gtk::windows_startup::report_error(&e.to_string());
         process::exit(1);
     }
 }
@@ -80,7 +85,11 @@ fn run() -> Result<(), LanMouseError> {
                 } else {
                     Some(start_service()?)
                 };
-                let res = lan_mouse_gtk::run(config::local_commit());
+                let res = lan_mouse_gtk::run(
+                    config::local_commit(),
+                    #[cfg(windows)]
+                    config.minimized(),
+                );
                 if let Some(ref mut service) = service {
                     #[cfg(unix)]
                     {
@@ -126,7 +135,8 @@ where
     Ok(runtime.block_on(LocalSet::new().run_until(f))?)
 }
 
-fn start_service() -> Result<Child, io::Error> {
+#[cfg(feature = "gtk")]
+fn start_service() -> Result<process::Child, io::Error> {
     let child = process::Command::new(std::env::current_exe()?)
         .args(std::env::args().skip(1))
         .arg("daemon")

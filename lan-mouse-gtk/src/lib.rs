@@ -9,6 +9,10 @@ mod macos_privacy;
 #[cfg(target_os = "macos")]
 mod macos_status_item;
 mod window;
+#[cfg(windows)]
+pub mod windows_startup;
+#[cfg(windows)]
+mod windows_tray;
 
 use std::{env, process, str, sync::OnceLock};
 
@@ -49,7 +53,7 @@ pub enum GtkError {
     NonZeroExitCode(i32),
 }
 
-pub fn run(local_commit: [u8; 8]) -> Result<(), GtkError> {
+pub fn run(local_commit: [u8; 8], #[cfg(windows)] minimized: bool) -> Result<(), GtkError> {
     log::debug!("running gtk frontend");
     LOCAL_COMMIT
         .set(local_commit)
@@ -59,7 +63,7 @@ pub fn run(local_commit: [u8; 8]) -> Result<(), GtkError> {
     let ret = std::thread::Builder::new()
         .stack_size(8 * 1024 * 1024) // https://gitlab.gnome.org/GNOME/gtk/-/commit/52dbb3f372b2c3ea339e879689c1de535ba2c2c3 -> caused crash on windows
         .name("gtk".into())
-        .spawn(gtk_main)
+        .spawn(move || gtk_main(minimized))
         .unwrap()
         .join()
         .unwrap();
@@ -72,7 +76,7 @@ pub fn run(local_commit: [u8; 8]) -> Result<(), GtkError> {
     }
 }
 
-fn gtk_main() -> glib::ExitCode {
+fn gtk_main(#[cfg(windows)] minimized: bool) -> glib::ExitCode {
     #[cfg(target_os = "macos")]
     {
         configure_macos_bundle_environment();
@@ -91,7 +95,13 @@ fn gtk_main() -> glib::ExitCode {
         setup_actions(app);
         setup_menu(app);
     });
-    app.connect_activate(build_ui);
+    app.connect_activate(move |app| {
+        build_ui(
+            app,
+            #[cfg(windows)]
+            minimized,
+        )
+    });
 
     let args: Vec<&'static str> = vec![];
     app.run_with_args(&args)
@@ -198,7 +208,7 @@ fn setup_menu(app: &adw::Application) {
     app.set_menubar(Some(&menu))
 }
 
-fn build_ui(app: &Application) {
+fn build_ui(app: &Application, #[cfg(windows)] minimized: bool) {
     // If a window already exists (re-activation), just present it
     if let Some(window) = app.windows().first() {
         window.present();
@@ -246,6 +256,8 @@ fn build_ui(app: &Application) {
     });
 
     let window = Window::new(app, frontend_tx);
+    #[cfg(windows)]
+    windows_tray::setup(app, &window);
     #[cfg(target_os = "macos")]
     {
         window.connect_close_request(|window| {
@@ -329,7 +341,9 @@ fn build_ui(app: &Application) {
         }
     ));
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    windows_startup::present(&window, minimized);
+    #[cfg(not(any(target_os = "macos", windows)))]
     window.present();
 
     // On macOS, default to presenting the main window on every launch

@@ -1,6 +1,17 @@
 use shadow_rs::ShadowBuilder;
 
 fn main() {
+    #[cfg(windows)]
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        println!("cargo:rerun-if-changed=build-aux/lan-mouse.ico");
+        winresource::WindowsResource::new()
+            .set_icon("build-aux/lan-mouse.ico")
+            .set("ProductName", "Lan Mouse")
+            .set("FileDescription", "Lan Mouse")
+            .compile()
+            .expect("embed Windows application icon");
+    }
+
     ShadowBuilder::builder()
         .deny_const(Default::default())
         .build()
